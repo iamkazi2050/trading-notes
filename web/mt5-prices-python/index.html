@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reading bid and ask from an MT5 account with plain Python</title><meta name="description" content="Most people reach for a WebSocket when they want live prices. For prices that only flow in one direction, a server-sent event stream does the same with"><style>body{font:17px/1.6 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;color:#14161a;background:#fff}h1{line-height:1.2;font-size:32px}pre{background:#14161a;color:#e9ecf2;padding:16px;overflow:auto;border-radius:8px;font-size:14px}code{font-family:ui-monospace,Consolas,monospace}p code,li code,td code{background:#eef0f4;padding:1px 5px;border-radius:4px}table{border-collapse:collapse;width:100%;font-size:15px}th,td{border:1px solid #d9dde5;padding:8px 10px;text-align:left;vertical-align:top}a{color:#1f56c0}</style></head><body><h1>Reading bid and ask from an MT5 account with plain Python</h1>
+<p>Most people reach for a WebSocket when they want live prices. For prices that only flow in one direction, a server-sent event stream does the same with less code. It is an ordinary HTTP answer that never ends, and each message is a few lines of text.</p>
+<p>This example reads two symbols of a connected MetaTrader account through the <a href="https://tradecopierapi.com/docs/price-stream/">price stream of TradeCopierAPI</a>. It needs nothing outside the standard library.</p>
+<pre><code>import json, os, urllib.request
+
+url = ("https://api.tradecopierapi.com/v1/accounts/"
+       + os.environ["ACCOUNT"] + "/prices?symbols=EURUSD,XAUUSD")
+call = urllib.request.Request(url, headers={
+    "Authorization": "Bearer " + os.environ["TCA_KEY"]})
+
+with urllib.request.urlopen(call, timeout=60) as stream:
+    kind = ""
+    for raw in stream:
+        line = raw.decode().rstrip()
+        if line.startswith("event: "):
+            kind = line[7:]
+        elif line.startswith("data: ") and kind == "price":
+            tick = json.loads(line[6:])
+            print(tick["symbol"], tick["bid"], tick["ask"])</code></pre>
+<p>Two things to add before you leave it running. First, connect again when the stream ends, and wait a little longer after each failure. Every stream is closed after an hour, which is normal. Second, watch the time of the last message. A quiet market and a dead connection look the same from outside, so a program should say "last price 40 seconds ago" when it isn't sure.</p>
+<p>The stream looks at the prices about once a second. That is enough for a dashboard or an alarm, and it is the wrong tool for strategies that count single ticks.</p>
+<p><small>Notes by the team of <a href="https://tradecopierapi.com/">TradeCopierAPI</a>. Trading can lose money. Not affiliated with MetaQuotes, Telegram or TradingView.</small></p></body></html>
